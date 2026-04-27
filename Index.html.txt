@@ -1,0 +1,58 @@
+Create a step by step process to build a apple based app to collect data from the s<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Freight Scanner Ultra</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+</head>
+<body>
+<h2>Freight Scanner Ultra</h2>
+<button onclick="startCamera()">Start Camera</button>
+<video id="video" autoplay playsinline></video>
+<div id="status">Idle</div>
+<script>
+let video = document.getElementById('video');
+let scans = JSON.parse(localStorage.getItem("scans") || "[]");
+let scanning = false;
+let busy = false;
+async function startCamera() {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = stream;
+    scanning = true;
+    scanLoop();
+}
+function scanLoop() {
+    if (!scanning) return;
+    if (!busy) captureFrame();
+    setTimeout(scanLoop, 1500);
+}
+function captureFrame() {
+    busy = true;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
+    Tesseract.recognize(canvas, 'eng')
+    .then(({ data: { text } }) => processText(text))
+    .finally(() => busy = false);
+}
+function processText(text) {
+    let barcode = (text.match(/\b\d{8,12}\b/) || [])[0] || "";
+    if (!barcode) return;
+    if (scans.some(s => s.barcode === barcode)) {
+        document.getElementById('status').innerText = "Duplicate";
+        return;
+    }
+    let entry = {
+        timestamp: new Date().toISOString(),
+        barcode: barcode
+    };
+    scans.push(entry);
+    localStorage.setItem("scans", JSON.stringify(scans));
+    document.getElementById('status').innerText = "Captured: " + barcode;
+}
+</script>
+</body>
+</html
